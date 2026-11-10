@@ -147,15 +147,22 @@ function convertUsingRates(amount, from, to, ratesObj) {
 }
 
 async function fetchFrankfurterLatest() {
-  const url = 'https://api.frankfurter.app/latest';
-  const resp = await fetch(url, { cache: 'no-cache' });
-  if (!resp.ok) throw new Error('Frankfurter API returned ' + resp.status);
+  const resp = await fetch('https://open.er-api.com/v6/latest/EUR', {
+    cache: 'no-cache'
+  });
+  if (!resp.ok) throw new Error('ExchangeRate-API returned ' + resp.status);
+
   const data = await resp.json();
-  if (!data || !data.rates || !data.base || !data.date) throw new Error('Invalid Frankfurter payload');
+  if (data.result !== 'success' || !data.rates || !data.base_code) {
+    throw new Error('Invalid ExchangeRate-API payload');
+  }
+
   return {
-    base: data.base,
+    base: data.base_code,
     rates: data.rates,
-    date: data.date
+    date: new Date(data.time_last_update_unix * 1000)
+      .toISOString()
+      .slice(0, 10)
   };
 }
 
