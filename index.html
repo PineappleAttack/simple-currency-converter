@@ -11,35 +11,33 @@
     <h1>Currency Calculator</h1>
 
     <div class="card">
-      <div class="row">
+      <div class="field">
         <label for="amount">Amount</label>
-        <input id="amount" type="number" min="0" step="any" value="1" />
+        <input id="amount" type="number" inputmode="decimal" min="0" step="any" value="1" />
       </div>
 
-      <div class="row selectors">
-        <div>
+      <div class="selectors">
+        <div class="field">
           <label for="from">From</label>
           <select id="from"></select>
         </div>
-        <button id="swap" title="Swap currencies" aria-label="Swap currencies">⇄</button>
-        <div>
+        <button id="swap" type="button" title="Swap currencies" aria-label="Swap currencies"><span aria-hidden="true">⇄</span></button>
+        <div class="field">
           <label for="to">To</label>
           <select id="to"></select>
         </div>
       </div>
 
-      <div class="row">
-        <button id="convert">Convert</button>
-        <div id="loading" class="loading" aria-hidden="true">Loading…</div>
+      <div class="output" aria-live="polite">
+        <div id="result" class="result"></div>
+        <div id="rate" class="rate"></div>
       </div>
-
-      <div id="result" class="result" aria-live="polite"></div>
-      <div id="meta" class="meta"></div>
       <div id="error" class="error" role="alert"></div>
+      <div id="meta" class="meta"></div>
     </div>
 
     <footer class="footer">
-      Powered by Frankfurter API (with fallback). Works offline with cached rates.
+      Rates by open.er-api.com. Works offline with saved rates.
     </footer>
   </main>
 

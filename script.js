@@ -29,11 +29,10 @@ const el = id => document.getElementById(id);
 const fromSel = el('from');
 const toSel = el('to');
 const amountInput = el('amount');
-const convertBtn = el('convert');
 const resultDiv = el('result');
+const rateDiv = el('rate');
 const metaDiv = el('meta');
 const errorDiv = el('error');
-const loading = el('loading');
 const swapBtn = el('swap');
 
 let currentRates = null; // { base: 'EUR', rates: {...}, date: 'YYYY-MM-DD' }
@@ -119,6 +118,8 @@ const CURRENCY_NAMES = {
   ZAR: 'South African Rand'
 };
 
+const POPULAR_CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF'];
+
 function readSelection() {
   try {
     const raw = localStorage.getItem(SELECTION_KEY);
@@ -143,17 +144,24 @@ function populateSelectorsFromList(list) {
   const prevFrom = list.includes(saved.from) ? saved.from : fromSel.value;
   const prevTo = list.includes(saved.to) ? saved.to : toSel.value;
 
-  fromSel.innerHTML = '';
-  toSel.innerHTML = '';
-  list.forEach(c => {
-    const label = CURRENCY_NAMES[c] ? `${c} – ${CURRENCY_NAMES[c]}` : c;
-    const o1 = document.createElement('option');
-    o1.value = c; o1.textContent = label;
-    fromSel.appendChild(o1);
+  // Common currencies first, then all others alphabetically.
+  const popular = POPULAR_CURRENCIES.filter(c => list.includes(c));
+  const others = list.filter(c => !popular.includes(c));
 
-    const o2 = document.createElement('option');
-    o2.value = c; o2.textContent = label;
-    toSel.appendChild(o2);
+  [fromSel, toSel].forEach(sel => {
+    sel.innerHTML = '';
+    [['Popular', popular], ['All currencies', others]].forEach(([groupLabel, codes]) => {
+      if (!codes.length) return;
+      const group = document.createElement('optgroup');
+      group.label = groupLabel;
+      codes.forEach(c => {
+        const o = document.createElement('option');
+        o.value = c;
+        o.textContent = CURRENCY_NAMES[c] ? `${c} – ${CURRENCY_NAMES[c]}` : c;
+        group.appendChild(o);
+      });
+      sel.appendChild(group);
+    });
   });
 
   if (list.includes(prevFrom)) fromSel.value = prevFrom;
@@ -195,23 +203,30 @@ async function fetchFrankfurterLatest() {
   };
 }
 
-function updateMetaUI(cache, statusMessage) {
-  // cache: the stored cache object (may be null)
-  // statusMessage: short string describing what happened on last check
-  let lastUpdatedText = cache && cache.lastUpdated ? `${cache.lastUpdated}` : 'never';
-  let dataVersionText = cache && (cache.dataVersion != null) ? cache.dataVersion : '—';
-  let lastCheckedText = cache && cache.lastChecked ? formatTimestamp(cache.lastChecked) : 'never';
+function formatRatesDate(isoDate) {
+  if (!isoDate) return null;
+  const [y, m, d] = String(isoDate).split('-').map(Number);
+  if (!y || !m || !d) return String(isoDate);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
 
-  const lines = [];
-  lines.push(`Rates last updated: ${lastUpdatedText} (data version ${dataVersionText})`);
-  lines.push(`Last checked: ${lastCheckedText} — ${statusMessage || 'idle'}`);
-  metaDiv.textContent = lines.join(' • ');
+// Short, user-facing status. `source` is 'live' (fresh or just checked),
+// 'cached' (fetch failed, using saved rates) or 'fallback' (built-in table).
+let ratesSource = null;
+function updateMetaUI(cache, source) {
+  if (source) ratesSource = source;
+  if (ratesSource === 'fallback' || !cache) {
+    metaDiv.textContent = 'Offline – using approximate built-in rates.';
+    return;
+  }
+  const date = formatRatesDate(cache.lastUpdated) || 'unknown date';
+  metaDiv.textContent = ratesSource === 'cached'
+    ? `Offline – using saved rates from ${date}.`
+    : `Rates from ${date}.`;
 }
 
 // Ensure we have rates available; obey 24h check rule
 async function ensureRates() {
-  loading.style.display = 'inline';
-  loading.setAttribute('aria-hidden', 'false');
   errorDiv.textContent = '';
 
   const now = Date.now();
@@ -224,17 +239,13 @@ async function ensureRates() {
       rates: cache.rates,
       date: cache.lastUpdated
     };
-    updateMetaUI(cache, 'used cached (fresh)');
-    loading.style.display = 'none';
-    loading.setAttribute('aria-hidden', 'true');
+    updateMetaUI(cache, 'live');
     return;
   }
 
   // A fetch failed only moments ago (e.g. offline): don't hammer the network on
   // every keystroke, keep using what we have until the retry delay has passed.
   if (currentRates && (now - lastFailedFetchAt) < RETRY_AFTER_FAILURE_MS) {
-    loading.style.display = 'none';
-    loading.setAttribute('aria-hidden', 'true');
     return;
   }
 
@@ -251,7 +262,7 @@ async function ensureRates() {
         rates: cache.rates,
         date: cache.lastUpdated
       };
-      updateMetaUI(cache, 'checked — no new rates');
+      updateMetaUI(cache, 'live');
     } else {
       // New rates or no cache — update and increment dataVersion
       const prevVersion = cache && (cache.dataVersion != null) ? cache.dataVersion : 0;
@@ -270,7 +281,7 @@ async function ensureRates() {
         rates: fetched.rates,
         date: fetched.date
       };
-      updateMetaUI(newCache, 'fetched new rates');
+      updateMetaUI(newCache, 'live');
     }
   } catch (fetchErr) {
     console.warn('Rate fetch failed:', fetchErr);
@@ -283,7 +294,7 @@ async function ensureRates() {
         rates: cache.rates,
         date: cache.lastUpdated
       };
-      updateMetaUI(cache, 'fetch failed — using cached rates');
+      updateMetaUI(cache, 'cached');
     } else {
       // No cached rates at all -> use the static table for now, but don't store it,
       // so the next successful fetch is not delayed and real data is never overwritten.
@@ -292,11 +303,8 @@ async function ensureRates() {
         rates: FALLBACK_RATES,
         date: null
       };
-      updateMetaUI(null, 'could not fetch — using built-in fallback rates');
+      updateMetaUI(null, 'fallback');
     }
-  } finally {
-    loading.style.display = 'none';
-    loading.setAttribute('aria-hidden', 'true');
   }
 }
 
@@ -314,7 +322,7 @@ function buildCurrencyList() {
 async function convert() {
   errorDiv.textContent = '';
   resultDiv.textContent = '';
-  metaDiv.textContent = '';
+  rateDiv.textContent = '';
 
   const amountVal = amountInput.value.trim();
   if (amountVal === '') {
@@ -329,13 +337,10 @@ async function convert() {
   const from = fromSel.value;
   const to = toSel.value;
   if (from === to) {
-    resultDiv.textContent = `${amount.toLocaleString()} ${from} = ${amount.toLocaleString()} ${to} (1 ${from} = 1 ${to})`;
+    resultDiv.textContent = `${amount.toLocaleString()} ${to}`;
+    rateDiv.textContent = `1 ${from} = 1 ${to}`;
     return;
   }
-
-  convertBtn.disabled = true;
-  loading.style.display = 'inline';
-  loading.setAttribute('aria-hidden', 'false');
 
   try {
     await ensureRates();
@@ -345,17 +350,13 @@ async function convert() {
     const formattedConverted = converted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: maxFrac });
     const formattedRate = rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: rateFrac });
 
-    resultDiv.textContent = `${amount.toLocaleString()} ${from} = ${formattedConverted} ${to} (1 ${from} = ${formattedRate} ${to})`;
+    resultDiv.textContent = `${formattedConverted} ${to}`;
+    rateDiv.textContent = `1 ${from} = ${formattedRate} ${to}`;
 
-    // Refresh the meta UI from the stored cache so the UI shows the exact stored timestamps/version
-    const cache = readCache();
-    updateMetaUI(cache, 'conversion done');
+    // Refresh the status line from the stored cache (keeps the current source).
+    updateMetaUI(readCache());
   } catch (err) {
     errorDiv.textContent = 'Conversion error: ' + (err.message || err);
-  } finally {
-    convertBtn.disabled = false;
-    loading.style.display = 'none';
-    loading.setAttribute('aria-hidden', 'true');
   }
 }
 
@@ -366,14 +367,6 @@ swapBtn.addEventListener('click', () => {
   toSel.value = a;
   saveSelection();
   convert();
-});
-
-// Convert button click
-convertBtn.addEventListener('click', convert);
-
-// Enter key triggers convert
-amountInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') convert();
 });
 
 // Live conversion on input or currency changes
@@ -391,9 +384,6 @@ window.addEventListener('online', () => {
 
 // Initialize
 (async function init() {
-  loading.style.display = 'inline';
-  loading.setAttribute('aria-hidden', 'false');
-
   const cache = readCache();
   if (cache && cache.rates) {
     currentRates = {
@@ -402,7 +392,7 @@ window.addEventListener('online', () => {
       date: cache.lastUpdated
     };
     buildCurrencyList();
-    updateMetaUI(cache, 'loaded cache for UI');
+    updateMetaUI(cache, 'live');
   } else {
     availableCurrencies = Object.keys(FALLBACK_RATES).sort();
     populateSelectorsFromList(availableCurrencies);
@@ -411,7 +401,4 @@ window.addEventListener('online', () => {
   await ensureRates();
   buildCurrencyList();
   convert();
-
-  loading.style.display = 'none';
-  loading.setAttribute('aria-hidden', 'true');
 })();
