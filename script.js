@@ -1,5 +1,5 @@
-// Currency calculator: Frankfurter daily fetch with localStorage caching, versioning,
-// and UI display of lastUpdated vs lastChecked.
+// Currency calculator: daily rate fetch (open.er-api.com) with localStorage caching
+// and a short status line showing the rates date or offline state.
 
 // Minimal static fallback rates (used only if no cached rates and fetch fails).
 const FALLBACK_RATES = {
@@ -37,12 +37,6 @@ const swapBtn = el('swap');
 
 let currentRates = null; // { base: 'EUR', rates: {...}, date: 'YYYY-MM-DD' }
 let availableCurrencies = [];
-
-// Helpers
-function formatTimestamp(ms) {
-  if (!ms) return 'never';
-  try { return new Date(ms).toLocaleString(); } catch { return String(ms); }
-}
 
 function readCache() {
   try {
@@ -183,7 +177,7 @@ function convertUsingRates(amount, from, to, ratesObj) {
   return { converted, rate };
 }
 
-async function fetchFrankfurterLatest() {
+async function fetchLatestRates() {
   const resp = await fetch('https://open.er-api.com/v6/latest/EUR', {
     cache: 'no-cache'
   });
@@ -210,17 +204,15 @@ function formatRatesDate(isoDate) {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-// Short, user-facing status. `source` is 'live' (fresh or just checked),
-// 'cached' (fetch failed, using saved rates) or 'fallback' (built-in table).
-let ratesSource = null;
+// Short, user-facing status. `source` is 'live' (fresh or just checked) or
+// 'cached' (fetch failed, using saved rates); no cache means built-in rates.
 function updateMetaUI(cache, source) {
-  if (source) ratesSource = source;
-  if (ratesSource === 'fallback' || !cache) {
+  if (!cache) {
     metaDiv.textContent = 'Offline – using approximate built-in rates.';
     return;
   }
   const date = formatRatesDate(cache.lastUpdated) || 'unknown date';
-  metaDiv.textContent = ratesSource === 'cached'
+  metaDiv.textContent = source === 'cached'
     ? `Offline – using saved rates from ${date}.`
     : `Rates from ${date}.`;
 }
@@ -251,7 +243,7 @@ async function ensureRates() {
 
   // Need to attempt a fetch (either no cache or past 24h)
   try {
-    const fetched = await fetchFrankfurterLatest();
+    const fetched = await fetchLatestRates();
 
     if (cache && cache.lastUpdated && fetched.date === cache.lastUpdated) {
       // No new values — keep old rates, but mark that we checked now
@@ -303,7 +295,7 @@ async function ensureRates() {
         rates: FALLBACK_RATES,
         date: null
       };
-      updateMetaUI(null, 'fallback');
+      updateMetaUI(null);
     }
   }
 }
@@ -346,15 +338,11 @@ async function convert() {
     await ensureRates();
     const { converted, rate } = convertUsingRates(amount, from, to, currentRates);
     const maxFrac = converted < 1 ? 4 : 2;
-    const rateFrac = rate < 1 ? 4 : 4;
-    const formattedConverted = converted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: maxFrac });
-    const formattedRate = rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: rateFrac });
+        const formattedConverted = converted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: maxFrac });
+    const formattedRate = rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
     resultDiv.textContent = `${formattedConverted} ${to}`;
     rateDiv.textContent = `1 ${from} = ${formattedRate} ${to}`;
-
-    // Refresh the status line from the stored cache (keeps the current source).
-    updateMetaUI(readCache());
   } catch (err) {
     errorDiv.textContent = 'Conversion error: ' + (err.message || err);
   }
@@ -391,12 +379,8 @@ window.addEventListener('online', () => {
       rates: cache.rates,
       date: cache.lastUpdated
     };
-    buildCurrencyList();
-    updateMetaUI(cache, 'live');
-  } else {
-    availableCurrencies = Object.keys(FALLBACK_RATES).sort();
-    populateSelectorsFromList(availableCurrencies);
   }
+  buildCurrencyList();
 
   await ensureRates();
   buildCurrencyList();
