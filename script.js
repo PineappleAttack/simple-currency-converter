@@ -19,6 +19,11 @@ const FALLBACK_RATES = {
 const STORAGE_KEY = 'frankfurter_rates_v2';
 const CACHE_SCHEMA = 'frankfurter_cache_v2';
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const SELECTION_KEY = 'currency_selection_v1';
+// After a failed fetch, wait this long before trying again (kept in memory only,
+// so a failed attempt never counts as a successful check in the stored cache).
+const RETRY_AFTER_FAILURE_MS = 5 * 60 * 1000;
+let lastFailedFetchAt = 0;
 
 const el = id => document.getElementById(id);
 const fromSel = el('from');
@@ -59,6 +64,10 @@ function readCache() {
         note: parsed.note || null
       };
     }
+
+    // A cache that only holds the built-in fallback table is not real data:
+    // ignore it so it never masks or replaces genuinely fetched rates.
+    if (parsed.note === 'fallback' || parsed.dataVersion === 0) return null;
 
     // If schema matches or is a newer known shape, return it directly
     return parsed;
@@ -110,9 +119,29 @@ const CURRENCY_NAMES = {
   ZAR: 'South African Rand'
 };
 
+function readSelection() {
+  try {
+    const raw = localStorage.getItem(SELECTION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    console.warn('Failed to read saved currency selection', e);
+    return null;
+  }
+}
+
+function saveSelection() {
+  try {
+    localStorage.setItem(SELECTION_KEY, JSON.stringify({ from: fromSel.value, to: toSel.value }));
+  } catch (e) {
+    console.warn('Failed to save currency selection', e);
+  }
+}
+
 function populateSelectorsFromList(list) {
-  const prevFrom = fromSel.value;
-  const prevTo = toSel.value;
+  // Prefer the user's saved choice, then whatever is currently selected.
+  const saved = readSelection() || {};
+  const prevFrom = list.includes(saved.from) ? saved.from : fromSel.value;
+  const prevTo = list.includes(saved.to) ? saved.to : toSel.value;
 
   fromSel.innerHTML = '';
   toSel.innerHTML = '';
@@ -201,6 +230,14 @@ async function ensureRates() {
     return;
   }
 
+  // A fetch failed only moments ago (e.g. offline): don't hammer the network on
+  // every keystroke, keep using what we have until the retry delay has passed.
+  if (currentRates && (now - lastFailedFetchAt) < RETRY_AFTER_FAILURE_MS) {
+    loading.style.display = 'none';
+    loading.setAttribute('aria-hidden', 'true');
+    return;
+  }
+
   // Need to attempt a fetch (either no cache or past 24h)
   try {
     const fetched = await fetchFrankfurterLatest();
@@ -236,11 +273,11 @@ async function ensureRates() {
       updateMetaUI(newCache, 'fetched new rates');
     }
   } catch (fetchErr) {
-    console.warn('Frankfurter fetch failed:', fetchErr);
+    console.warn('Rate fetch failed:', fetchErr);
+    lastFailedFetchAt = now;
     if (cache) {
-      // keep using cached rates, record that we checked now
-      cache.lastChecked = now;
-      writeCache(cache);
+      // Keep using the cached rates. Do NOT update lastChecked: a failed fetch
+      // is not a successful check, so we try again once we are back online.
       currentRates = {
         base: cache.base,
         rates: cache.rates,
@@ -248,23 +285,14 @@ async function ensureRates() {
       };
       updateMetaUI(cache, 'fetch failed — using cached rates');
     } else {
-      // No cache at all -> fall back to static table (base USD) and persist a fallback cache
-      const fallbackCache = {
-        schema: CACHE_SCHEMA,
-        dataVersion: 0, // 0 indicates built-in fallback
-        base: 'USD',
-        rates: FALLBACK_RATES,
-        lastUpdated: null,
-        lastChecked: now,
-        note: 'fallback'
-      };
-      writeCache(fallbackCache);
+      // No cached rates at all -> use the static table for now, but don't store it,
+      // so the next successful fetch is not delayed and real data is never overwritten.
       currentRates = {
         base: 'USD',
         rates: FALLBACK_RATES,
         date: null
       };
-      updateMetaUI(fallbackCache, 'could not fetch — using fallback rates');
+      updateMetaUI(null, 'could not fetch — using built-in fallback rates');
     }
   } finally {
     loading.style.display = 'none';
@@ -336,6 +364,7 @@ swapBtn.addEventListener('click', () => {
   const a = fromSel.value;
   fromSel.value = toSel.value;
   toSel.value = a;
+  saveSelection();
   convert();
 });
 
@@ -351,8 +380,14 @@ amountInput.addEventListener('keydown', (e) => {
 amountInput.addEventListener('input', () => {
   convert();
 });
-fromSel.addEventListener('change', convert);
-toSel.addEventListener('change', convert);
+fromSel.addEventListener('change', () => { saveSelection(); convert(); });
+toSel.addEventListener('change', () => { saveSelection(); convert(); });
+
+// When the connection comes back, allow an immediate retry.
+window.addEventListener('online', () => {
+  lastFailedFetchAt = 0;
+  convert();
+});
 
 // Initialize
 (async function init() {
