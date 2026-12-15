@@ -124,6 +124,47 @@ const CURRENCY_NAMES = {
 
 const POPULAR_CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF'];
 
+// --- Flags ------------------------------------------------------------------
+// Most currency codes start with the country code (USD -> US, EUR -> EU), so
+// the flag is built from those two letters as an emoji. Codes starting with X
+// belong to no single country (XAF, XCD, XDR...) and get no flag.
+const FLAG_REGION_OVERRIDES = { ANG: 'CW' };
+
+// Some systems (Windows) show flag emoji as two plain letters ("US"). Check
+// once by drawing one: if it has no color, leave the flags out.
+const flagsSupported = (() => {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 20;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return false;
+    ctx.textBaseline = 'top';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('\u{1F1E9}\u{1F1EA}', 0, 0); // German flag
+    const data = ctx.getImageData(0, 0, 20, 20).data;
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+      if (a > 0 && (Math.abs(r - g) > 30 || Math.abs(g - b) > 30 || Math.abs(r - b) > 30)) return true;
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+})();
+
+function currencyFlag(code) {
+  if (!flagsSupported || !/^[A-Z]{3}$/.test(code)) return '';
+  const region = FLAG_REGION_OVERRIDES[code] || (code[0] === 'X' ? null : code.slice(0, 2));
+  if (!region) return '';
+  return String.fromCodePoint(...[...region].map(ch => 0x1F1E6 + ch.charCodeAt(0) - 65));
+}
+
+// "🇪🇺 EUR" (or just "EUR" where flags can't be shown).
+function withFlag(code) {
+  const flag = currencyFlag(code);
+  return flag ? `${flag} ${code}` : code;
+}
+
 function readSelection() {
   try {
     const raw = localStorage.getItem(SELECTION_KEY);
@@ -162,7 +203,7 @@ function populateSelectorsFromList(list) {
         const o = document.createElement('option');
         o.value = c;
         const name = localizedCurrencyName(c) || CURRENCY_NAMES[c];
-        o.textContent = name ? `${c} – ${name}` : c;
+        o.textContent = name ? `${withFlag(c)} – ${name}` : withFlag(c);
         group.appendChild(o);
       });
       sel.appendChild(group);
@@ -221,12 +262,16 @@ function updateMetaUI(cache, source) {
   lastMeta = { cache, source };
   if (!cache) {
     metaDiv.textContent = t('offlineBuiltin');
+    metaDiv.classList.add('offline');
     return;
   }
   const date = formatRatesDate(cache.lastUpdated) || t('unknownDate');
-  metaDiv.textContent = source === 'cached'
+  // Without a connection, say so even if the saved rates are still recent.
+  const offline = source === 'cached' || navigator.onLine === false;
+  metaDiv.textContent = offline
     ? t('offlineSaved', { date })
     : t('ratesFrom', { date });
+  metaDiv.classList.toggle('offline', offline);
 }
 
 // Ensure we have rates available; obey 24h check rule
@@ -321,6 +366,7 @@ function buildCurrencyList() {
     availableCurrencies = Object.keys(rates).sort();
   }
   populateSelectorsFromList(availableCurrencies);
+  renderRecentPairs();
 }
 
 async function convert() {
@@ -342,8 +388,8 @@ async function convert() {
   const from = fromSel.value;
   const to = toSel.value;
   if (from === to) {
-    resultDiv.textContent = ltr(`${amount.toLocaleString(currentLocale())} ${to}`);
-    rateDiv.textContent = ltr(`1 ${from} = 1 ${to}`);
+    resultDiv.textContent = ltr(`${amount.toLocaleString(currentLocale())} ${withFlag(to)}`);
+    rateDiv.textContent = ltr(`1 ${withFlag(from)} = 1 ${withFlag(to)}`);
     setSpokenResult(amount, from, amount, to, 2);
     return;
   }
@@ -355,8 +401,8 @@ async function convert() {
     const formattedConverted = converted.toLocaleString(currentLocale(), { minimumFractionDigits: 2, maximumFractionDigits: maxFrac });
     const formattedRate = rate.toLocaleString(currentLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
-    resultDiv.textContent = ltr(`${formattedConverted} ${to}`);
-    rateDiv.textContent = ltr(`1 ${from} = ${formattedRate} ${to}`);
+    resultDiv.textContent = ltr(`${formattedConverted} ${withFlag(to)}`);
+    rateDiv.textContent = ltr(`1 ${withFlag(from)} = ${formattedRate} ${withFlag(to)}`);
     setSpokenResult(amount, from, converted, to, maxFrac);
   } catch (err) {
     errorDiv.textContent = t('conversionError', { message: err.message || err });
@@ -507,27 +553,157 @@ if (canSpeak) {
   updateVoiceHint();
 }
 
+// --- Recently used pairs ---------------------------------------------------
+// A pair counts as used once it has stayed selected for a moment or an amount
+// was typed, so picking "From" and then "To" does not store the in-between pair.
+// Buttons keep their place (no jumping under the finger); when the list is
+// full, the pair used longest ago makes room for the new one.
+const RECENT_KEY = 'recent_pairs_v1';
+const MAX_RECENT = 5;
+const RECENT_DELAY_MS = 2500;
+const recentSection = el('recent');
+const recentList = el('recent-list');
+let recentTimer = null;
+
+function readRecentPairs() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(list) ? list.filter(p => p && p.from && p.to) : [];
+  } catch (e) {
+    console.warn('Failed to read recent pairs', e);
+    return [];
+  }
+}
+
+function writeRecentPairs(list) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch (e) {
+    console.warn('Failed to save recent pairs', e);
+  }
+}
+
+function rememberCurrentPair() {
+  clearTimeout(recentTimer);
+  const from = fromSel.value;
+  const to = toSel.value;
+  if (!from || !to || from === to) return;
+  const list = readRecentPairs();
+  const existing = list.find(p => p.from === from && p.to === to);
+  if (existing) {
+    // Already listed: only note the use, the buttons stay as they are.
+    existing.used = Date.now();
+    writeRecentPairs(list);
+    return;
+  }
+  if (list.length >= MAX_RECENT) {
+    const oldest = list.reduce((a, b) => ((a.used || 0) <= (b.used || 0) ? a : b));
+    list.splice(list.indexOf(oldest), 1);
+  }
+  list.unshift({ from, to, used: Date.now() });
+  writeRecentPairs(list);
+  renderRecentPairs();
+}
+
+function rememberPairSoon() {
+  clearTimeout(recentTimer);
+  recentTimer = setTimeout(rememberCurrentPair, RECENT_DELAY_MS);
+}
+
+function renderRecentPairs() {
+  const pairs = readRecentPairs().filter(p => availableCurrencies.includes(p.from) && availableCurrencies.includes(p.to));
+  recentList.innerHTML = '';
+  pairs.forEach(({ from, to }) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'recent-pair';
+    btn.textContent = ltr(`${withFlag(from)} → ${withFlag(to)}`);
+    btn.setAttribute('aria-label', t('useRecentPair', {
+      from: localizedCurrencyName(from) || CURRENCY_NAMES[from] || from,
+      to: localizedCurrencyName(to) || CURRENCY_NAMES[to] || to
+    }));
+    btn.setAttribute('aria-pressed', String(fromSel.value === from && toSel.value === to));
+    btn.addEventListener('click', () => {
+      fromSel.value = from;
+      toSel.value = to;
+      saveSelection();
+      rememberCurrentPair();
+      updateRecentPressed();
+      convertAndAnnounce();
+    });
+    recentList.appendChild(btn);
+  });
+  recentSection.hidden = pairs.length === 0;
+}
+
+// Mark the button of the pair that is selected right now.
+function updateRecentPressed() {
+  const buttons = recentList.querySelectorAll('.recent-pair');
+  const pairs = readRecentPairs().filter(p => availableCurrencies.includes(p.from) && availableCurrencies.includes(p.to));
+  buttons.forEach((btn, i) => {
+    const p = pairs[i];
+    btn.setAttribute('aria-pressed', String(!!p && fromSel.value === p.from && toSel.value === p.to));
+  });
+}
+
+function selectionChanged() {
+  saveSelection();
+  updateRecentPressed();
+  rememberPairSoon();
+  convertAndAnnounce();
+}
+
 // Swap currencies
 swapBtn.addEventListener('click', () => {
   const a = fromSel.value;
   fromSel.value = toSel.value;
   toSel.value = a;
-  saveSelection();
-  convertAndAnnounce();
+  selectionChanged();
 });
 
 // Live conversion on input or currency changes
 amountInput.addEventListener('input', () => {
+  rememberCurrentPair();
   convertAndAnnounce();
 });
-fromSel.addEventListener('change', () => { saveSelection(); convertAndAnnounce(); });
-toSel.addEventListener('change', () => { saveSelection(); convertAndAnnounce(); });
+fromSel.addEventListener('change', selectionChanged);
+toSel.addEventListener('change', selectionChanged);
 
+// --- Display switches ---------------------------------------------------------
+// The look itself is applied by display.js; here the switches are connected.
+const displaySwitches = {
+  largeText: el('opt-large-text'),
+  highContrast: el('opt-high-contrast'),
+  dark: el('opt-dark')
+};
+
+function syncDisplaySwitches() {
+  const settings = getDisplaySettings();
+  Object.keys(displaySwitches).forEach(key => { displaySwitches[key].checked = settings[key]; });
+}
+
+Object.keys(displaySwitches).forEach(key => {
+  displaySwitches[key].addEventListener('change', () => setDisplaySetting(key, displaySwitches[key].checked));
+});
+document.addEventListener('displaychange', syncDisplaySwitches);
+syncDisplaySwitches();
+
+// --- Offline ----------------------------------------------------------------
 // When the connection comes back, allow an immediate retry.
 window.addEventListener('online', () => {
   lastFailedFetchAt = 0;
   convert();
 });
+window.addEventListener('offline', () => {
+  if (lastMeta) updateMetaUI(lastMeta.cache, lastMeta.source);
+});
+
+// Keep a copy of the app itself, so it also opens without internet.
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker not registered', err));
+  });
+}
 
 // Language picker
 function populateLanguageSelect() {
