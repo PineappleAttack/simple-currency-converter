@@ -366,7 +366,6 @@ function buildCurrencyList() {
     availableCurrencies = Object.keys(rates).sort();
   }
   populateSelectorsFromList(availableCurrencies);
-  renderRecentPairs();
 }
 
 async function convert() {
@@ -553,103 +552,8 @@ if (canSpeak) {
   updateVoiceHint();
 }
 
-// --- Recently used pairs ---------------------------------------------------
-// A pair counts as used once it has stayed selected for a moment or an amount
-// was typed, so picking "From" and then "To" does not store the in-between pair.
-// Buttons keep their place (no jumping under the finger); when the list is
-// full, the pair used longest ago makes room for the new one.
-const RECENT_KEY = 'recent_pairs_v1';
-const MAX_RECENT = 5;
-const RECENT_DELAY_MS = 2500;
-const recentSection = el('recent');
-const recentList = el('recent-list');
-let recentTimer = null;
-
-function readRecentPairs() {
-  try {
-    const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-    return Array.isArray(list) ? list.filter(p => p && p.from && p.to) : [];
-  } catch (e) {
-    console.warn('Failed to read recent pairs', e);
-    return [];
-  }
-}
-
-function writeRecentPairs(list) {
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
-  } catch (e) {
-    console.warn('Failed to save recent pairs', e);
-  }
-}
-
-function rememberCurrentPair() {
-  clearTimeout(recentTimer);
-  const from = fromSel.value;
-  const to = toSel.value;
-  if (!from || !to || from === to) return;
-  const list = readRecentPairs();
-  const existing = list.find(p => p.from === from && p.to === to);
-  if (existing) {
-    // Already listed: only note the use, the buttons stay as they are.
-    existing.used = Date.now();
-    writeRecentPairs(list);
-    return;
-  }
-  if (list.length >= MAX_RECENT) {
-    const oldest = list.reduce((a, b) => ((a.used || 0) <= (b.used || 0) ? a : b));
-    list.splice(list.indexOf(oldest), 1);
-  }
-  list.unshift({ from, to, used: Date.now() });
-  writeRecentPairs(list);
-  renderRecentPairs();
-}
-
-function rememberPairSoon() {
-  clearTimeout(recentTimer);
-  recentTimer = setTimeout(rememberCurrentPair, RECENT_DELAY_MS);
-}
-
-function renderRecentPairs() {
-  const pairs = readRecentPairs().filter(p => availableCurrencies.includes(p.from) && availableCurrencies.includes(p.to));
-  recentList.innerHTML = '';
-  pairs.forEach(({ from, to }) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'recent-pair';
-    btn.textContent = ltr(`${withFlag(from)} → ${withFlag(to)}`);
-    btn.setAttribute('aria-label', t('useRecentPair', {
-      from: localizedCurrencyName(from) || CURRENCY_NAMES[from] || from,
-      to: localizedCurrencyName(to) || CURRENCY_NAMES[to] || to
-    }));
-    btn.setAttribute('aria-pressed', String(fromSel.value === from && toSel.value === to));
-    btn.addEventListener('click', () => {
-      fromSel.value = from;
-      toSel.value = to;
-      saveSelection();
-      rememberCurrentPair();
-      updateRecentPressed();
-      convertAndAnnounce();
-    });
-    recentList.appendChild(btn);
-  });
-  recentSection.hidden = pairs.length === 0;
-}
-
-// Mark the button of the pair that is selected right now.
-function updateRecentPressed() {
-  const buttons = recentList.querySelectorAll('.recent-pair');
-  const pairs = readRecentPairs().filter(p => availableCurrencies.includes(p.from) && availableCurrencies.includes(p.to));
-  buttons.forEach((btn, i) => {
-    const p = pairs[i];
-    btn.setAttribute('aria-pressed', String(!!p && fromSel.value === p.from && toSel.value === p.to));
-  });
-}
-
 function selectionChanged() {
   saveSelection();
-  updateRecentPressed();
-  rememberPairSoon();
   convertAndAnnounce();
 }
 
@@ -663,7 +567,6 @@ swapBtn.addEventListener('click', () => {
 
 // Live conversion on input or currency changes
 amountInput.addEventListener('input', () => {
-  rememberCurrentPair();
   convertAndAnnounce();
 });
 fromSel.addEventListener('change', selectionChanged);
