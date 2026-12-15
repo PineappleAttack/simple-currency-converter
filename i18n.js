@@ -27,7 +27,10 @@ const TRANSLATIONS = {
     offlineBuiltin: 'Offline – ungefähre eingebaute Kurse werden verwendet.',
     offlineSaved: 'Offline – gespeicherte Kurse vom {date} werden verwendet.',
     ratesFrom: 'Kurse vom {date}.',
-    unknownDate: 'unbekannten Datum'
+    unknownDate: 'unbekannten Datum',
+    speak: 'Ergebnis vorlesen',
+    speakLabel: 'Vorlesen',
+    spokenResult: '{from} sind {to}'
   },
   en: {
     pageTitle: 'Simple Currency Calculator',
@@ -46,7 +49,10 @@ const TRANSLATIONS = {
     offlineBuiltin: 'Offline – using approximate built-in rates.',
     offlineSaved: 'Offline – using saved rates from {date}.',
     ratesFrom: 'Rates from {date}.',
-    unknownDate: 'unknown date'
+    unknownDate: 'unknown date',
+    speak: 'Read result aloud',
+    speakLabel: 'Read aloud',
+    spokenResult: '{from} equals {to}'
   },
   es: {
     pageTitle: 'Calculadora de divisas sencilla',
@@ -65,7 +71,10 @@ const TRANSLATIONS = {
     offlineBuiltin: 'Sin conexión: se usan tipos aproximados integrados.',
     offlineSaved: 'Sin conexión: se usan los tipos guardados del {date}.',
     ratesFrom: 'Tipos del {date}.',
-    unknownDate: 'fecha desconocida'
+    unknownDate: 'fecha desconocida',
+    speak: 'Leer el resultado en voz alta',
+    speakLabel: 'Escuchar',
+    spokenResult: '{from} son {to}'
   },
   fr: {
     pageTitle: 'Convertisseur de devises simple',
@@ -84,7 +93,10 @@ const TRANSLATIONS = {
     offlineBuiltin: 'Hors ligne – utilisation de taux intégrés approximatifs.',
     offlineSaved: 'Hors ligne – utilisation des taux enregistrés du {date}.',
     ratesFrom: 'Taux du {date}.',
-    unknownDate: 'date inconnue'
+    unknownDate: 'date inconnue',
+    speak: 'Lire le résultat à voix haute',
+    speakLabel: 'Écouter',
+    spokenResult: '{from}, c\'est {to}'
   },
   ar: {
     pageTitle: 'حاسبة عملات بسيطة',
@@ -103,7 +115,10 @@ const TRANSLATIONS = {
     offlineBuiltin: 'غير متصل – يتم استخدام أسعار تقريبية مدمجة.',
     offlineSaved: 'غير متصل – يتم استخدام الأسعار المحفوظة بتاريخ {date}.',
     ratesFrom: 'الأسعار بتاريخ {date}.',
-    unknownDate: 'تاريخ غير معروف'
+    unknownDate: 'تاريخ غير معروف',
+    speak: 'قراءة النتيجة بصوت عالٍ',
+    speakLabel: 'استماع',
+    spokenResult: '{from} تساوي {to}'
   }
 };
 

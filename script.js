@@ -36,10 +36,13 @@ const metaDiv = el('meta');
 const errorDiv = el('error');
 const swapBtn = el('swap');
 const langSel = el('lang');
+const speakBtn = el('speak');
+const spokenDiv = el('spoken');
 
 let currentRates = null; // { base: 'EUR', rates: {...}, date: 'YYYY-MM-DD' }
 let availableCurrencies = [];
 let lastMeta = null; // last status shown, re-rendered on language change
+let spokenText = ''; // current result as a full sentence for read-aloud
 
 function readCache() {
   try {
@@ -320,6 +323,7 @@ async function convert() {
   errorDiv.textContent = '';
   resultDiv.textContent = '';
   rateDiv.textContent = '';
+  clearSpokenResult();
 
   const amountVal = amountInput.value.trim();
   if (amountVal === '') {
@@ -336,6 +340,7 @@ async function convert() {
   if (from === to) {
     resultDiv.textContent = ltr(`${amount.toLocaleString(currentLocale())} ${to}`);
     rateDiv.textContent = ltr(`1 ${from} = 1 ${to}`);
+    setSpokenResult(amount, from, amount, to, 2);
     return;
   }
 
@@ -348,10 +353,81 @@ async function convert() {
 
     resultDiv.textContent = ltr(`${formattedConverted} ${to}`);
     rateDiv.textContent = ltr(`1 ${from} = ${formattedRate} ${to}`);
+    setSpokenResult(amount, from, converted, to, maxFrac);
   } catch (err) {
     errorDiv.textContent = t('conversionError', { message: err.message || err });
   }
 }
+
+// --- Read aloud -------------------------------------------------------------
+// Uses the browser's built-in speech (Web Speech API), so it works offline and
+// needs no account. The button stays hidden where the browser has no speech.
+const canSpeak = typeof window.speechSynthesis !== 'undefined'
+  && typeof window.SpeechSynthesisUtterance !== 'undefined';
+
+// "12.5" + "CHF" -> "12.50 Swiss francs" / "12,50 Schweizer Franken":
+// the currency name is spelled out and pluralized by the browser.
+function spokenAmount(value, code, maxFrac) {
+  try {
+    return value.toLocaleString(currentLocale(), {
+      style: 'currency',
+      currency: code,
+      currencyDisplay: 'name',
+      minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+      maximumFractionDigits: maxFrac
+    });
+  } catch (e) {
+    const name = localizedCurrencyName(code) || CURRENCY_NAMES[code] || code;
+    return `${value.toLocaleString(currentLocale(), { maximumFractionDigits: maxFrac })} ${name}`;
+  }
+}
+
+function setSpokenResult(amount, from, converted, to, maxFrac) {
+  spokenText = t('spokenResult', {
+    from: spokenAmount(amount, from, 2),
+    to: spokenAmount(converted, to, maxFrac)
+  });
+  spokenDiv.textContent = spokenText;
+  if (canSpeak) speakBtn.hidden = false;
+}
+
+function clearSpokenResult() {
+  spokenText = '';
+  spokenDiv.textContent = '';
+  speakBtn.hidden = true;
+  if (canSpeak) window.speechSynthesis.cancel();
+}
+
+// Best voice for the current language: an exact match, then the same language.
+function pickVoice(lang) {
+  const voices = window.speechSynthesis.getVoices();
+  const base = lang.split('-')[0].toLowerCase();
+  return voices.find(v => v.lang && v.lang.toLowerCase().split(/[-_]/)[0] === base && v.localService)
+    || voices.find(v => v.lang && v.lang.toLowerCase().split(/[-_]/)[0] === base)
+    || null;
+}
+
+function speakResult() {
+  if (!canSpeak || !spokenText) return;
+  const synth = window.speechSynthesis;
+  // Pressing again while talking stops it.
+  if (synth.speaking) {
+    synth.cancel();
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(spokenText);
+  utterance.lang = currentLanguage;
+  const voice = pickVoice(currentLanguage);
+  if (voice) utterance.voice = voice;
+  utterance.rate = 0.9; // a little slower, easier to follow
+  utterance.onstart = () => speakBtn.classList.add('speaking');
+  utterance.onend = utterance.onerror = () => speakBtn.classList.remove('speaking');
+  synth.speak(utterance);
+}
+
+speakBtn.addEventListener('click', speakResult);
+// Ask for the voice list early: some browsers only load it after the first call.
+if (canSpeak) window.speechSynthesis.getVoices();
 
 // Swap currencies
 swapBtn.addEventListener('click', () => {
