@@ -11,8 +11,6 @@ const LANGUAGES = [
 
 const TRANSLATIONS = {
   de: {
-    recentPairs: 'Zuletzt genutzt',
-    useRecentPair: '{from} nach {to} auswählen',
     displaySettings: 'Anzeige',
     largeText: 'Große Schrift',
     highContrast: 'Hoher Kontrast',
@@ -41,8 +39,6 @@ const TRANSLATIONS = {
     noVoice: 'Auf diesem Gerät ist keine Stimme für {language} installiert. Du kannst sie in den Geräte-Einstellungen unter „Sprachausgabe“ (Text-to-Speech) hinzufügen.'
   },
   en: {
-    recentPairs: 'Recently used',
-    useRecentPair: 'Select {from} to {to}',
     displaySettings: 'Display',
     largeText: 'Large text',
     highContrast: 'High contrast',
@@ -71,8 +67,6 @@ const TRANSLATIONS = {
     noVoice: 'This device has no voice installed for {language}. You can add one in your device settings under “Text-to-speech”.'
   },
   es: {
-    recentPairs: 'Usados recientemente',
-    useRecentPair: 'Elegir de {from} a {to}',
     displaySettings: 'Pantalla',
     largeText: 'Letra grande',
     highContrast: 'Alto contraste',
@@ -101,8 +95,6 @@ const TRANSLATIONS = {
     noVoice: 'Este dispositivo no tiene ninguna voz instalada para {language}. Puedes añadirla en los ajustes del dispositivo, en «Texto a voz».'
   },
   fr: {
-    recentPairs: 'Utilisées récemment',
-    useRecentPair: 'Choisir {from} vers {to}',
     displaySettings: 'Affichage',
     largeText: 'Grands caractères',
     highContrast: 'Contraste élevé',
@@ -131,8 +123,6 @@ const TRANSLATIONS = {
     noVoice: 'Aucune voix n’est installée pour {language} sur cet appareil. Vous pouvez en ajouter une dans les réglages de l’appareil, sous « Synthèse vocale ».'
   },
   ar: {
-    recentPairs: 'المستخدمة مؤخرًا',
-    useRecentPair: 'اختيار من {from} إلى {to}',
     displaySettings: 'العرض',
     largeText: 'خط كبير',
     highContrast: 'تباين عالٍ',

@@ -14,9 +14,6 @@
   --btn-bg:#2563eb;
   --btn-hover:#1d4ed8;
   --btn-text:#ffffff;
-  --chip-bg:#eef2ff;
-  --chip-on-bg:#2563eb;
-  --chip-on-text:#ffffff;
   --hint-bg:#fef3c7;
   --hint-text:#78350f;
   --offline-bg:#fef3c7;
@@ -40,9 +37,6 @@
   --btn-bg:#2563eb;
   --btn-hover:#1d4ed8;
   --btn-text:#ffffff;
-  --chip-bg:#273449;
-  --chip-on-bg:#93c5fd;
-  --chip-on-text:#0f172a;
   --hint-bg:#422006;
   --hint-text:#fde68a;
   --offline-bg:#422006;
@@ -65,9 +59,6 @@
   --btn-bg:#0000cc;
   --btn-hover:#000080;
   --btn-text:#ffffff;
-  --chip-bg:#ffffff;
-  --chip-on-bg:#000000;
-  --chip-on-text:#ffffff;
   --hint-bg:#ffffff;
   --hint-text:#000000;
   --offline-bg:#ffffff;
@@ -89,9 +80,6 @@
   --btn-bg:#ffd400;
   --btn-hover:#ffe55c;
   --btn-text:#000000;
-  --chip-bg:#000000;
-  --chip-on-bg:#ffd400;
-  --chip-on-text:#000000;
   --hint-bg:#000000;
   --hint-text:#ffffff;
   --offline-bg:#000000;
@@ -153,25 +141,6 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
   outline-offset:2px;
 }
 .high-contrast :focus-visible{outline-width:3px}
-
-/* Recently used pairs */
-.recent{margin-top:16px}
-.recent[hidden]{display:none}
-.recent-title{margin:0 0 8px;font-size:.85rem;font-weight:normal;color:var(--muted)}
-.recent-list{display:flex;flex-wrap:wrap;gap:8px}
-.recent-pair{
-  min-height:2.75rem;
-  padding:0 14px;
-  border-radius:999px;
-  border:var(--border-w) solid var(--border);
-  background:var(--chip-bg);
-  color:var(--text);
-  font:inherit;
-  font-size:1rem;
-  cursor:pointer;
-}
-.recent-pair:hover{background:var(--field-hover)}
-.recent-pair[aria-pressed="true"]{background:var(--chip-on-bg);border-color:var(--chip-on-bg);color:var(--chip-on-text);font-weight:600}
 
 .output{margin-top:20px}
 .result{font-size:2rem;font-weight:700;line-height:1.2;word-break:break-word}
