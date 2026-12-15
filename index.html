@@ -4,8 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Simple Currency Calculator</title>
-  <!-- Bump ?v= on all three files whenever one of them changes, so browsers never mix a new page with old cached scripts. -->
-  <link rel="stylesheet" href="styles.css?v=2026-12-15" />
+  <!-- Bump ?v= on all files whenever one of them changes, so browsers never mix a new page with old cached scripts. -->
+  <meta name="theme-color" content="#eef2ff" />
+  <link rel="stylesheet" href="styles.css?v=2026-12-15b" />
+  <script src="display.js?v=2026-12-15b"></script>
 </head>
 <body>
   <main class="app">
@@ -32,6 +34,12 @@
         </div>
       </div>
 
+      <!-- Recently used currency pairs: one tap selects both currencies again. -->
+      <section id="recent" class="recent" hidden>
+        <h2 id="recent-title" class="recent-title" data-i18n="recentPairs">Recently used</h2>
+        <div id="recent-list" class="recent-list" role="group" aria-labelledby="recent-title"></div>
+      </section>
+
       <div class="output">
         <!-- Screen readers hear the spelled-out sentence, e.g. "1 Euro sind 0,94 Schweizer Franken". -->
         <div id="spoken" class="sr-only" aria-live="polite" aria-atomic="true"></div>
@@ -42,13 +50,20 @@
         <p id="voice-hint" class="voice-hint" role="status" hidden></p>
       </div>
       <div id="error" class="error" role="alert"></div>
-      <div id="meta" class="meta"></div>
+      <div id="meta" class="meta" role="status"></div>
     </div>
+
+    <details class="settings">
+      <summary data-i18n="displaySettings">Display</summary>
+      <label class="switch-row"><input id="opt-large-text" type="checkbox" role="switch" /> <span data-i18n="largeText">Large text</span></label>
+      <label class="switch-row"><input id="opt-high-contrast" type="checkbox" role="switch" /> <span data-i18n="highContrast">High contrast</span></label>
+      <label class="switch-row"><input id="opt-dark" type="checkbox" role="switch" /> <span data-i18n="darkMode">Dark mode</span></label>
+    </details>
 
     <footer class="footer" data-i18n="footer">Rates by open.er-api.com. Works offline with saved rates.</footer>
   </main>
 
-  <script src="i18n.js?v=2026-12-15"></script>
-  <script src="script.js?v=2026-12-15"></script>
+  <script src="i18n.js?v=2026-12-15b"></script>
+  <script src="script.js?v=2026-12-15b"></script>
 </body>
 </html>

@@ -11,6 +11,12 @@ const LANGUAGES = [
 
 const TRANSLATIONS = {
   de: {
+    recentPairs: 'Zuletzt genutzt',
+    useRecentPair: '{from} nach {to} auswählen',
+    displaySettings: 'Anzeige',
+    largeText: 'Große Schrift',
+    highContrast: 'Hoher Kontrast',
+    darkMode: 'Dunkelmodus',
     pageTitle: 'Einfacher Währungsrechner',
     title: 'Währungsrechner',
     language: 'Sprache',
@@ -35,6 +41,12 @@ const TRANSLATIONS = {
     noVoice: 'Auf diesem Gerät ist keine Stimme für {language} installiert. Du kannst sie in den Geräte-Einstellungen unter „Sprachausgabe“ (Text-to-Speech) hinzufügen.'
   },
   en: {
+    recentPairs: 'Recently used',
+    useRecentPair: 'Select {from} to {to}',
+    displaySettings: 'Display',
+    largeText: 'Large text',
+    highContrast: 'High contrast',
+    darkMode: 'Dark mode',
     pageTitle: 'Simple Currency Calculator',
     title: 'Currency Calculator',
     language: 'Language',
@@ -59,6 +71,12 @@ const TRANSLATIONS = {
     noVoice: 'This device has no voice installed for {language}. You can add one in your device settings under “Text-to-speech”.'
   },
   es: {
+    recentPairs: 'Usados recientemente',
+    useRecentPair: 'Elegir de {from} a {to}',
+    displaySettings: 'Pantalla',
+    largeText: 'Letra grande',
+    highContrast: 'Alto contraste',
+    darkMode: 'Modo oscuro',
     pageTitle: 'Calculadora de divisas sencilla',
     title: 'Calculadora de divisas',
     language: 'Idioma',
@@ -83,6 +101,12 @@ const TRANSLATIONS = {
     noVoice: 'Este dispositivo no tiene ninguna voz instalada para {language}. Puedes añadirla en los ajustes del dispositivo, en «Texto a voz».'
   },
   fr: {
+    recentPairs: 'Utilisées récemment',
+    useRecentPair: 'Choisir {from} vers {to}',
+    displaySettings: 'Affichage',
+    largeText: 'Grands caractères',
+    highContrast: 'Contraste élevé',
+    darkMode: 'Mode sombre',
     pageTitle: 'Convertisseur de devises simple',
     title: 'Convertisseur de devises',
     language: 'Langue',
@@ -107,6 +131,12 @@ const TRANSLATIONS = {
     noVoice: 'Aucune voix n’est installée pour {language} sur cet appareil. Vous pouvez en ajouter une dans les réglages de l’appareil, sous « Synthèse vocale ».'
   },
   ar: {
+    recentPairs: 'المستخدمة مؤخرًا',
+    useRecentPair: 'اختيار من {from} إلى {to}',
+    displaySettings: 'العرض',
+    largeText: 'خط كبير',
+    highContrast: 'تباين عالٍ',
+    darkMode: 'الوضع الداكن',
     pageTitle: 'حاسبة عملات بسيطة',
     title: 'حاسبة العملات',
     language: 'اللغة',
