@@ -40,6 +40,7 @@ const speakBtn = el('speak');
 const spokenDiv = el('spoken');
 const autoSpeakBox = el('auto-speak');
 const autoSpeakRow = el('auto-speak-row');
+const voiceHint = el('voice-hint');
 const AUTO_SPEAK_KEY = 'auto_speak_v1';
 
 let currentRates = null; // { base: 'EUR', rates: {...}, date: 'YYYY-MM-DD' }
@@ -420,7 +421,13 @@ function speakNow() {
   if (voice) utterance.voice = voice;
   utterance.rate = 0.9; // a little slower, easier to follow
   utterance.onstart = () => speakBtn.classList.add('speaking');
-  utterance.onend = utterance.onerror = () => speakBtn.classList.remove('speaking');
+  utterance.onend = () => speakBtn.classList.remove('speaking');
+  utterance.onerror = (e) => {
+    speakBtn.classList.remove('speaking');
+    if (e && (e.error === 'language-unavailable' || e.error === 'voice-unavailable')) {
+      showVoiceHint(true);
+    }
+  };
   synth.speak(utterance);
 }
 
@@ -469,8 +476,36 @@ autoSpeakBox.addEventListener('change', () => {
 });
 
 speakBtn.addEventListener('click', speakResult);
-// Ask for the voice list early: some browsers only load it after the first call.
-if (canSpeak) window.speechSynthesis.getVoices();
+
+// Tell the user when the device has no voice for the chosen language (often
+// the case for Arabic), instead of staying silent.
+function languageName(code) {
+  try {
+    return new Intl.DisplayNames([currentLanguage], { type: 'language' }).of(code) || code;
+  } catch (e) {
+    const lang = LANGUAGES.find(l => l.code === code);
+    return lang ? lang.name : code;
+  }
+}
+
+function showVoiceHint(show) {
+  voiceHint.textContent = show ? t('noVoice', { language: languageName(currentLanguage) }) : '';
+  voiceHint.hidden = !show;
+}
+
+function updateVoiceHint() {
+  if (!canSpeak) return showVoiceHint(false);
+  const voices = window.speechSynthesis.getVoices();
+  // An empty list means "not loaded yet" (or the browser won't say): no hint.
+  if (!voices.length) return showVoiceHint(false);
+  showVoiceHint(!pickVoice(currentLanguage));
+}
+
+if (canSpeak) {
+  // Voices often load a moment after the page; check again when they arrive.
+  window.speechSynthesis.addEventListener('voiceschanged', updateVoiceHint);
+  updateVoiceHint();
+}
 
 // Swap currencies
 swapBtn.addEventListener('click', () => {
@@ -514,6 +549,7 @@ langSel.addEventListener('change', () => {
   applyStaticTranslations();
   buildCurrencyList();
   if (lastMeta) updateMetaUI(lastMeta.cache, lastMeta.source);
+  updateVoiceHint();
   convertAndAnnounce();
 });
 

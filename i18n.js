@@ -31,7 +31,8 @@ const TRANSLATIONS = {
     speak: 'Ergebnis vorlesen',
     speakLabel: 'Vorlesen',
     spokenResult: '{from} sind {to}',
-    autoSpeak: 'Bei jeder Änderung automatisch vorlesen'
+    autoSpeak: 'Bei jeder Änderung automatisch vorlesen',
+    noVoice: 'Auf diesem Gerät ist keine Stimme für {language} installiert. Du kannst sie in den Geräte-Einstellungen unter „Sprachausgabe“ (Text-to-Speech) hinzufügen.'
   },
   en: {
     pageTitle: 'Simple Currency Calculator',
@@ -54,7 +55,8 @@ const TRANSLATIONS = {
     speak: 'Read result aloud',
     speakLabel: 'Read aloud',
     spokenResult: '{from} equals {to}',
-    autoSpeak: 'Read aloud automatically when something changes'
+    autoSpeak: 'Read aloud automatically when something changes',
+    noVoice: 'This device has no voice installed for {language}. You can add one in your device settings under “Text-to-speech”.'
   },
   es: {
     pageTitle: 'Calculadora de divisas sencilla',
@@ -77,7 +79,8 @@ const TRANSLATIONS = {
     speak: 'Leer el resultado en voz alta',
     speakLabel: 'Escuchar',
     spokenResult: '{from} son {to}',
-    autoSpeak: 'Leer en voz alta automáticamente con cada cambio'
+    autoSpeak: 'Leer en voz alta automáticamente con cada cambio',
+    noVoice: 'Este dispositivo no tiene ninguna voz instalada para {language}. Puedes añadirla en los ajustes del dispositivo, en «Texto a voz».'
   },
   fr: {
     pageTitle: 'Convertisseur de devises simple',
@@ -100,7 +103,8 @@ const TRANSLATIONS = {
     speak: 'Lire le résultat à voix haute',
     speakLabel: 'Écouter',
     spokenResult: '{from}, c\'est {to}',
-    autoSpeak: 'Lire automatiquement à chaque changement'
+    autoSpeak: 'Lire automatiquement à chaque changement',
+    noVoice: 'Aucune voix n’est installée pour {language} sur cet appareil. Vous pouvez en ajouter une dans les réglages de l’appareil, sous « Synthèse vocale ».'
   },
   ar: {
     pageTitle: 'حاسبة عملات بسيطة',
@@ -123,7 +127,8 @@ const TRANSLATIONS = {
     speak: 'قراءة النتيجة بصوت عالٍ',
     speakLabel: 'استماع',
     spokenResult: '{from} تساوي {to}',
-    autoSpeak: 'القراءة بصوت عالٍ تلقائيًا عند كل تغيير'
+    autoSpeak: 'القراءة بصوت عالٍ تلقائيًا عند كل تغيير',
+    noVoice: 'لا يوجد صوت مثبت للغة {language} على هذا الجهاز. يمكنك إضافته من إعدادات الجهاز ضمن «تحويل النص إلى كلام».'
   }
 };
 
