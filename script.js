@@ -36,10 +36,16 @@ const metaDiv = el('meta');
 const errorDiv = el('error');
 const swapBtn = el('swap');
 const langSel = el('lang');
+const speakBtn = el('speak');
+const spokenDiv = el('spoken');
+const autoSpeakBox = el('auto-speak');
+const autoSpeakRow = el('auto-speak-row');
+const AUTO_SPEAK_KEY = 'auto_speak_v1';
 
 let currentRates = null; // { base: 'EUR', rates: {...}, date: 'YYYY-MM-DD' }
 let availableCurrencies = [];
 let lastMeta = null; // last status shown, re-rendered on language change
+let spokenText = ''; // current result as a full sentence for read-aloud
 
 function readCache() {
   try {
@@ -320,6 +326,7 @@ async function convert() {
   errorDiv.textContent = '';
   resultDiv.textContent = '';
   rateDiv.textContent = '';
+  clearSpokenResult();
 
   const amountVal = amountInput.value.trim();
   if (amountVal === '') {
@@ -336,6 +343,7 @@ async function convert() {
   if (from === to) {
     resultDiv.textContent = ltr(`${amount.toLocaleString(currentLocale())} ${to}`);
     rateDiv.textContent = ltr(`1 ${from} = 1 ${to}`);
+    setSpokenResult(amount, from, amount, to, 2);
     return;
   }
 
@@ -348,10 +356,121 @@ async function convert() {
 
     resultDiv.textContent = ltr(`${formattedConverted} ${to}`);
     rateDiv.textContent = ltr(`1 ${from} = ${formattedRate} ${to}`);
+    setSpokenResult(amount, from, converted, to, maxFrac);
   } catch (err) {
     errorDiv.textContent = t('conversionError', { message: err.message || err });
   }
 }
+
+// --- Read aloud -------------------------------------------------------------
+// Uses the browser's built-in speech (Web Speech API), so it works offline and
+// needs no account. The button stays hidden where the browser has no speech.
+const canSpeak = typeof window.speechSynthesis !== 'undefined'
+  && typeof window.SpeechSynthesisUtterance !== 'undefined';
+
+// "12.5" + "CHF" -> "12.50 Swiss francs" / "12,50 Schweizer Franken":
+// the currency name is spelled out and pluralized by the browser.
+function spokenAmount(value, code, maxFrac) {
+  try {
+    return value.toLocaleString(currentLocale(), {
+      style: 'currency',
+      currency: code,
+      currencyDisplay: 'name',
+      minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+      maximumFractionDigits: maxFrac
+    });
+  } catch (e) {
+    const name = localizedCurrencyName(code) || CURRENCY_NAMES[code] || code;
+    return `${value.toLocaleString(currentLocale(), { maximumFractionDigits: maxFrac })} ${name}`;
+  }
+}
+
+function setSpokenResult(amount, from, converted, to, maxFrac) {
+  spokenText = t('spokenResult', {
+    from: spokenAmount(amount, from, 2),
+    to: spokenAmount(converted, to, maxFrac)
+  });
+  spokenDiv.textContent = spokenText;
+  if (canSpeak) speakBtn.hidden = false;
+}
+
+function clearSpokenResult() {
+  spokenText = '';
+  spokenDiv.textContent = '';
+  speakBtn.hidden = true;
+  if (canSpeak) window.speechSynthesis.cancel();
+}
+
+// Best voice for the current language: an exact match, then the same language.
+function pickVoice(lang) {
+  const voices = window.speechSynthesis.getVoices();
+  const base = lang.split('-')[0].toLowerCase();
+  return voices.find(v => v.lang && v.lang.toLowerCase().split(/[-_]/)[0] === base && v.localService)
+    || voices.find(v => v.lang && v.lang.toLowerCase().split(/[-_]/)[0] === base)
+    || null;
+}
+
+function speakNow() {
+  if (!canSpeak || !spokenText) return;
+  const synth = window.speechSynthesis;
+  synth.cancel();
+  const utterance = new SpeechSynthesisUtterance(spokenText);
+  utterance.lang = currentLanguage;
+  const voice = pickVoice(currentLanguage);
+  if (voice) utterance.voice = voice;
+  utterance.rate = 0.9; // a little slower, easier to follow
+  utterance.onstart = () => speakBtn.classList.add('speaking');
+  utterance.onend = utterance.onerror = () => speakBtn.classList.remove('speaking');
+  synth.speak(utterance);
+}
+
+// The button: read the result, or stop if it is talking right now.
+function speakResult() {
+  if (!canSpeak) return;
+  if (window.speechSynthesis.speaking) {
+    window.speechSynthesis.cancel();
+    return;
+  }
+  speakNow();
+}
+
+// Auto read-aloud (checkbox): after a change, wait until typing has paused,
+// so "125" is read once and not as "1", "12", "125".
+const AUTO_SPEAK_DELAY_MS = 800;
+let autoSpeakTimer = null;
+function autoSpeakAfterChange() {
+  clearTimeout(autoSpeakTimer);
+  if (!canSpeak || !autoSpeakBox.checked) return;
+  autoSpeakTimer = setTimeout(speakNow, AUTO_SPEAK_DELAY_MS);
+}
+
+// Run a conversion triggered by the user, then read it aloud if switched on.
+async function convertAndAnnounce() {
+  await convert();
+  autoSpeakAfterChange();
+}
+
+if (canSpeak) {
+  autoSpeakRow.hidden = false;
+  try {
+    autoSpeakBox.checked = localStorage.getItem(AUTO_SPEAK_KEY) === '1';
+  } catch (e) {
+    console.warn('Failed to read auto read-aloud setting', e);
+  }
+}
+autoSpeakBox.addEventListener('change', () => {
+  try {
+    localStorage.setItem(AUTO_SPEAK_KEY, autoSpeakBox.checked ? '1' : '0');
+  } catch (e) {
+    console.warn('Failed to save auto read-aloud setting', e);
+  }
+  if (autoSpeakBox.checked) speakNow();
+  else { clearTimeout(autoSpeakTimer); window.speechSynthesis.cancel(); }
+});
+
+speakBtn.addEventListener('click', speakResult);
+// Ask for the voice list early: some browsers only load it after the first call.
+if (canSpeak) window.speechSynthesis.getVoices();
 
 // Swap currencies
 swapBtn.addEventListener('click', () => {
@@ -359,15 +478,15 @@ swapBtn.addEventListener('click', () => {
   fromSel.value = toSel.value;
   toSel.value = a;
   saveSelection();
-  convert();
+  convertAndAnnounce();
 });
 
 // Live conversion on input or currency changes
 amountInput.addEventListener('input', () => {
-  convert();
+  convertAndAnnounce();
 });
-fromSel.addEventListener('change', () => { saveSelection(); convert(); });
-toSel.addEventListener('change', () => { saveSelection(); convert(); });
+fromSel.addEventListener('change', () => { saveSelection(); convertAndAnnounce(); });
+toSel.addEventListener('change', () => { saveSelection(); convertAndAnnounce(); });
 
 // When the connection comes back, allow an immediate retry.
 window.addEventListener('online', () => {
@@ -395,7 +514,7 @@ langSel.addEventListener('change', () => {
   applyStaticTranslations();
   buildCurrencyList();
   if (lastMeta) updateMetaUI(lastMeta.cache, lastMeta.source);
-  convert();
+  convertAndAnnounce();
 });
 
 // Initialize
