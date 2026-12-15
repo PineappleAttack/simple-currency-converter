@@ -38,6 +38,9 @@ const swapBtn = el('swap');
 const langSel = el('lang');
 const speakBtn = el('speak');
 const spokenDiv = el('spoken');
+const autoSpeakBox = el('auto-speak');
+const autoSpeakRow = el('auto-speak-row');
+const AUTO_SPEAK_KEY = 'auto_speak_v1';
 
 let currentRates = null; // { base: 'EUR', rates: {...}, date: 'YYYY-MM-DD' }
 let availableCurrencies = [];
@@ -407,14 +410,10 @@ function pickVoice(lang) {
     || null;
 }
 
-function speakResult() {
+function speakNow() {
   if (!canSpeak || !spokenText) return;
   const synth = window.speechSynthesis;
-  // Pressing again while talking stops it.
-  if (synth.speaking) {
-    synth.cancel();
-    return;
-  }
+  synth.cancel();
   const utterance = new SpeechSynthesisUtterance(spokenText);
   utterance.lang = currentLanguage;
   const voice = pickVoice(currentLanguage);
@@ -424,6 +423,50 @@ function speakResult() {
   utterance.onend = utterance.onerror = () => speakBtn.classList.remove('speaking');
   synth.speak(utterance);
 }
+
+// The button: read the result, or stop if it is talking right now.
+function speakResult() {
+  if (!canSpeak) return;
+  if (window.speechSynthesis.speaking) {
+    window.speechSynthesis.cancel();
+    return;
+  }
+  speakNow();
+}
+
+// Auto read-aloud (checkbox): after a change, wait until typing has paused,
+// so "125" is read once and not as "1", "12", "125".
+const AUTO_SPEAK_DELAY_MS = 800;
+let autoSpeakTimer = null;
+function autoSpeakAfterChange() {
+  clearTimeout(autoSpeakTimer);
+  if (!canSpeak || !autoSpeakBox.checked) return;
+  autoSpeakTimer = setTimeout(speakNow, AUTO_SPEAK_DELAY_MS);
+}
+
+// Run a conversion triggered by the user, then read it aloud if switched on.
+async function convertAndAnnounce() {
+  await convert();
+  autoSpeakAfterChange();
+}
+
+if (canSpeak) {
+  autoSpeakRow.hidden = false;
+  try {
+    autoSpeakBox.checked = localStorage.getItem(AUTO_SPEAK_KEY) === '1';
+  } catch (e) {
+    console.warn('Failed to read auto read-aloud setting', e);
+  }
+}
+autoSpeakBox.addEventListener('change', () => {
+  try {
+    localStorage.setItem(AUTO_SPEAK_KEY, autoSpeakBox.checked ? '1' : '0');
+  } catch (e) {
+    console.warn('Failed to save auto read-aloud setting', e);
+  }
+  if (autoSpeakBox.checked) speakNow();
+  else { clearTimeout(autoSpeakTimer); window.speechSynthesis.cancel(); }
+});
 
 speakBtn.addEventListener('click', speakResult);
 // Ask for the voice list early: some browsers only load it after the first call.
@@ -435,15 +478,15 @@ swapBtn.addEventListener('click', () => {
   fromSel.value = toSel.value;
   toSel.value = a;
   saveSelection();
-  convert();
+  convertAndAnnounce();
 });
 
 // Live conversion on input or currency changes
 amountInput.addEventListener('input', () => {
-  convert();
+  convertAndAnnounce();
 });
-fromSel.addEventListener('change', () => { saveSelection(); convert(); });
-toSel.addEventListener('change', () => { saveSelection(); convert(); });
+fromSel.addEventListener('change', () => { saveSelection(); convertAndAnnounce(); });
+toSel.addEventListener('change', () => { saveSelection(); convertAndAnnounce(); });
 
 // When the connection comes back, allow an immediate retry.
 window.addEventListener('online', () => {
@@ -471,7 +514,7 @@ langSel.addEventListener('change', () => {
   applyStaticTranslations();
   buildCurrencyList();
   if (lastMeta) updateMetaUI(lastMeta.cache, lastMeta.source);
-  convert();
+  convertAndAnnounce();
 });
 
 // Initialize

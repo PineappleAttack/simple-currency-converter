@@ -30,7 +30,8 @@ const TRANSLATIONS = {
     unknownDate: 'unbekannten Datum',
     speak: 'Ergebnis vorlesen',
     speakLabel: 'Vorlesen',
-    spokenResult: '{from} sind {to}'
+    spokenResult: '{from} sind {to}',
+    autoSpeak: 'Bei jeder Änderung automatisch vorlesen'
   },
   en: {
     pageTitle: 'Simple Currency Calculator',
@@ -52,7 +53,8 @@ const TRANSLATIONS = {
     unknownDate: 'unknown date',
     speak: 'Read result aloud',
     speakLabel: 'Read aloud',
-    spokenResult: '{from} equals {to}'
+    spokenResult: '{from} equals {to}',
+    autoSpeak: 'Read aloud automatically when something changes'
   },
   es: {
     pageTitle: 'Calculadora de divisas sencilla',
@@ -74,7 +76,8 @@ const TRANSLATIONS = {
     unknownDate: 'fecha desconocida',
     speak: 'Leer el resultado en voz alta',
     speakLabel: 'Escuchar',
-    spokenResult: '{from} son {to}'
+    spokenResult: '{from} son {to}',
+    autoSpeak: 'Leer en voz alta automáticamente con cada cambio'
   },
   fr: {
     pageTitle: 'Convertisseur de devises simple',
@@ -96,7 +99,8 @@ const TRANSLATIONS = {
     unknownDate: 'date inconnue',
     speak: 'Lire le résultat à voix haute',
     speakLabel: 'Écouter',
-    spokenResult: '{from}, c\'est {to}'
+    spokenResult: '{from}, c\'est {to}',
+    autoSpeak: 'Lire automatiquement à chaque changement'
   },
   ar: {
     pageTitle: 'حاسبة عملات بسيطة',
@@ -118,7 +122,8 @@ const TRANSLATIONS = {
     unknownDate: 'تاريخ غير معروف',
     speak: 'قراءة النتيجة بصوت عالٍ',
     speakLabel: 'استماع',
-    spokenResult: '{from} تساوي {to}'
+    spokenResult: '{from} تساوي {to}',
+    autoSpeak: 'القراءة بصوت عالٍ تلقائيًا عند كل تغيير'
   }
 };
 
