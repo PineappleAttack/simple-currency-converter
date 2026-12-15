@@ -78,6 +78,8 @@ input:focus-visible, select:focus-visible, button:focus-visible{
 .auto-speak{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:1rem;cursor:pointer}
 .auto-speak[hidden]{display:none}
 .auto-speak input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--accent);cursor:pointer}
+.voice-hint{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:#fef3c7;color:#78350f;font-size:.95rem}
+.voice-hint[hidden]{display:none}
 @keyframes pulse{50%{transform:scale(1.25)}}
 @media (prefers-reduced-motion:reduce){.speak.speaking .speak-icon{animation:none}}
 .error{margin-top:8px;color:var(--danger);font-weight:600}
