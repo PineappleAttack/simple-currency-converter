@@ -20,16 +20,6 @@ A small, accessible currency calculator that runs in the browser and keeps worki
 - **Currency flags** next to each code, where the system can show flag emoji.
 - Remembers your last currency pair and settings.
 
-## Run it locally
-
-Any static file server will do, for example:
-
-```sh
-python3 -m http.server 8000
-```
-
-Then open http://localhost:8000. (Opening `index.html` directly also works, but without the offline copy, since service workers need `http(s)`.)
-
 ## Project layout
 
 | File | What it does |
