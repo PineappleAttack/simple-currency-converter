@@ -8,22 +8,25 @@
 </head>
 <body>
   <main class="app">
-    <h1>Currency Calculator</h1>
+    <header class="topbar">
+      <h1 data-i18n="title">Currency Calculator</h1>
+      <select id="lang" class="lang-select" data-i18n-attr="aria-label:language;title:language" aria-label="Language"></select>
+    </header>
 
     <div class="card">
       <div class="field">
-        <label for="amount">Amount</label>
-        <input id="amount" type="number" inputmode="decimal" min="0" step="any" value="1" />
+        <label for="amount" data-i18n="amount">Amount</label>
+        <input id="amount" dir="ltr" type="number" inputmode="decimal" min="0" step="any" value="1" />
       </div>
 
       <div class="selectors">
         <div class="field">
-          <label for="from">From</label>
+          <label for="from" data-i18n="from">From</label>
           <select id="from"></select>
         </div>
-        <button id="swap" type="button" title="Swap currencies" aria-label="Swap currencies"><span aria-hidden="true">⇄</span></button>
+        <button id="swap" type="button" data-i18n-attr="title:swap;aria-label:swap" title="Swap currencies" aria-label="Swap currencies"><span aria-hidden="true">⇄</span></button>
         <div class="field">
-          <label for="to">To</label>
+          <label for="to" data-i18n="to">To</label>
           <select id="to"></select>
         </div>
       </div>
@@ -36,11 +39,10 @@
       <div id="meta" class="meta"></div>
     </div>
 
-    <footer class="footer">
-      Rates by open.er-api.com. Works offline with saved rates.
-    </footer>
+    <footer class="footer" data-i18n="footer">Rates by open.er-api.com. Works offline with saved rates.</footer>
   </main>
 
+  <script src="i18n.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

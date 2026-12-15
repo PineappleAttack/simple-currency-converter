@@ -1,5 +1,6 @@
 // Currency calculator: daily rate fetch (open.er-api.com) with localStorage caching
 // and a short status line showing the rates date or offline state.
+// UI text comes from i18n.js (t(), currentLanguage), loaded before this file.
 
 // Minimal static fallback rates (used only if no cached rates and fetch fails).
 const FALLBACK_RATES = {
@@ -34,9 +35,11 @@ const rateDiv = el('rate');
 const metaDiv = el('meta');
 const errorDiv = el('error');
 const swapBtn = el('swap');
+const langSel = el('lang');
 
 let currentRates = null; // { base: 'EUR', rates: {...}, date: 'YYYY-MM-DD' }
 let availableCurrencies = [];
+let lastMeta = null; // last status shown, re-rendered on language change
 
 function readCache() {
   try {
@@ -144,14 +147,15 @@ function populateSelectorsFromList(list) {
 
   [fromSel, toSel].forEach(sel => {
     sel.innerHTML = '';
-    [['Popular', popular], ['All currencies', others]].forEach(([groupLabel, codes]) => {
+    [[t('popular'), popular], [t('allCurrencies'), others]].forEach(([groupLabel, codes]) => {
       if (!codes.length) return;
       const group = document.createElement('optgroup');
       group.label = groupLabel;
       codes.forEach(c => {
         const o = document.createElement('option');
         o.value = c;
-        o.textContent = CURRENCY_NAMES[c] ? `${c} – ${CURRENCY_NAMES[c]}` : c;
+        const name = localizedCurrencyName(c) || CURRENCY_NAMES[c];
+        o.textContent = name ? `${c} – ${name}` : c;
         group.appendChild(o);
       });
       sel.appendChild(group);
@@ -170,7 +174,7 @@ function convertUsingRates(amount, from, to, ratesObj) {
   const rates = Object.assign({}, ratesObj.rates);
   rates[base] = 1.0;
 
-  if (!(from in rates) || !(to in rates)) throw new Error('Rate missing for currency');
+  if (!(from in rates) || !(to in rates)) throw new Error(t('rateMissing'));
 
   const rate = rates[to] / rates[from];
   const converted = amount * rate;
@@ -201,20 +205,21 @@ function formatRatesDate(isoDate) {
   if (!isoDate) return null;
   const [y, m, d] = String(isoDate).split('-').map(Number);
   if (!y || !m || !d) return String(isoDate);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(currentLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 // Short, user-facing status. `source` is 'live' (fresh or just checked) or
 // 'cached' (fetch failed, using saved rates); no cache means built-in rates.
 function updateMetaUI(cache, source) {
+  lastMeta = { cache, source };
   if (!cache) {
-    metaDiv.textContent = 'Offline – using approximate built-in rates.';
+    metaDiv.textContent = t('offlineBuiltin');
     return;
   }
-  const date = formatRatesDate(cache.lastUpdated) || 'unknown date';
+  const date = formatRatesDate(cache.lastUpdated) || t('unknownDate');
   metaDiv.textContent = source === 'cached'
-    ? `Offline – using saved rates from ${date}.`
-    : `Rates from ${date}.`;
+    ? t('offlineSaved', { date })
+    : t('ratesFrom', { date });
 }
 
 // Ensure we have rates available; obey 24h check rule
@@ -323,14 +328,14 @@ async function convert() {
 
   const amount = parseFloat(amountVal);
   if (!isFinite(amount) || amount < 0) {
-    errorDiv.textContent = 'Enter a valid non-negative amount.';
+    errorDiv.textContent = t('invalidAmount');
     return;
   }
   const from = fromSel.value;
   const to = toSel.value;
   if (from === to) {
-    resultDiv.textContent = `${amount.toLocaleString()} ${to}`;
-    rateDiv.textContent = `1 ${from} = 1 ${to}`;
+    resultDiv.textContent = ltr(`${amount.toLocaleString(currentLocale())} ${to}`);
+    rateDiv.textContent = ltr(`1 ${from} = 1 ${to}`);
     return;
   }
 
@@ -338,13 +343,13 @@ async function convert() {
     await ensureRates();
     const { converted, rate } = convertUsingRates(amount, from, to, currentRates);
     const maxFrac = converted < 1 ? 4 : 2;
-        const formattedConverted = converted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: maxFrac });
-    const formattedRate = rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+    const formattedConverted = converted.toLocaleString(currentLocale(), { minimumFractionDigits: 2, maximumFractionDigits: maxFrac });
+    const formattedRate = rate.toLocaleString(currentLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
-    resultDiv.textContent = `${formattedConverted} ${to}`;
-    rateDiv.textContent = `1 ${from} = ${formattedRate} ${to}`;
+    resultDiv.textContent = ltr(`${formattedConverted} ${to}`);
+    rateDiv.textContent = ltr(`1 ${from} = ${formattedRate} ${to}`);
   } catch (err) {
-    errorDiv.textContent = 'Conversion error: ' + (err.message || err);
+    errorDiv.textContent = t('conversionError', { message: err.message || err });
   }
 }
 
@@ -370,8 +375,34 @@ window.addEventListener('online', () => {
   convert();
 });
 
+// Language picker
+function populateLanguageSelect() {
+  langSel.innerHTML = '';
+  LANGUAGES.forEach(({ code, name }) => {
+    const o = document.createElement('option');
+    o.value = code;
+    o.lang = code;
+    o.textContent = name;
+    langSel.appendChild(o);
+  });
+  langSel.value = currentLanguage;
+}
+
+langSel.addEventListener('change', () => {
+  if (!isSupportedLanguage(langSel.value)) return;
+  currentLanguage = langSel.value;
+  saveLanguage(currentLanguage);
+  applyStaticTranslations();
+  buildCurrencyList();
+  if (lastMeta) updateMetaUI(lastMeta.cache, lastMeta.source);
+  convert();
+});
+
 // Initialize
 (async function init() {
+  populateLanguageSelect();
+  applyStaticTranslations();
+
   const cache = readCache();
   if (cache && cache.rates) {
     currentRates = {
